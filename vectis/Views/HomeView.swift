@@ -160,6 +160,7 @@ struct HomeView: View {
                         }
                     }
                 }
+                .padding(.horizontal, 20)
             }
         }
     }
