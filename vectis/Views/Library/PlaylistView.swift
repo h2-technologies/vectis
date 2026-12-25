@@ -40,47 +40,39 @@ struct PlaylistView: View {
                     .foregroundStyle(Color.gray)
             }
             
-            HStack {
-                Button {
-                    Task {
-                        if let tracks = playlist.tracks {
-                            await appMusicPlayer.enqueuePlaylist(playlist: tracks, firstSong: tracks[0])
-                            await appMusicPlayer.play()
-                        }
-                        
-                    }
-                } label: {
-                    HStack {
-                        Image(systemName: "play.fill")
-                        Text("Play")
-                    }
-                    .frame(height: 40)
-                    .foregroundStyle(.pink)
+            HStack(spacing: 16) {
+                HStack(spacing: 18) {
+
                 }
-                .frame(width: 150, alignment: .center)
-                .background(Color(red: 40/255, green: 45/255, blue: 45/255))
-                .clipShape(.rect(cornerRadius: 20))
-                
-                
-                Button {
-                    Task {
-                        if let tracks = playlist.tracks {
-                            await appMusicPlayer.enqueuePlaylist(playlist: tracks, firstSong: tracks[0])
-                            appMusicPlayer.shuffle(true)
-                            await appMusicPlayer.play()
-                        }
-                    }
-                } label: {
-                    HStack {
+
+                Spacer()
+
+                HStack(spacing: 16) {
+                    Button {
+                        //Shuffle and play
+                    } label: {
                         Image(systemName: "shuffle")
-                        Text("Shuffle")
+                            .font(.system(size: 20, weight: .semibold))
                     }
-                    .frame(height: 40)
-                    .foregroundStyle(.pink)
+
+                    Button {
+                        Task {
+                            if let tracks = playlist.tracks, let first = tracks.first {
+                                await appMusicPlayer.enqueuePlaylist(playlist: tracks, firstSong: first)
+                                appMusicPlayer.shuffle(false)
+                                await appMusicPlayer.play()
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "play.fill")
+                            .font(.system(size: 22, weight: .bold))
+                            .foregroundStyle(.black)
+                            .offset(x: 1.5)
+                            .frame(width: 52, height: 52)
+                            .background(.pink, in: Circle())
+                            .shadow(color: .pink.opacity(0.35), radius: 10, y:4)
+                    }
                 }
-                .frame(width: 150, alignment: .center)
-                .background(Color(red: 40/255, green: 45/255, blue: 45/255))
-                .clipShape(.rect(cornerRadius: 20))
             }.padding(.top, 10)
 
             Divider()
