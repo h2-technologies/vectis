@@ -22,10 +22,24 @@ struct NowPlayingView: View {
     @State private var isScrubbing = false
     @State private var scrubTime: TimeInterval = 0
     @State private var volume: Double = 0.68
+    @State private var lyricLines: [LyricLine] = []
+    @State private var isLoadingLyrics = false
+    @State private var lyricsError: String?
     @State private var fullSong: Song?
 
     private enum CenterMode {
         case artwork, lyrics, queue
+    }
+
+    private struct LyricLine: Identifiable, Equatable {
+        let id = UUID()
+        let time: TimeInterval
+        let text: String
+    }
+
+    private struct LRCLibResponse: Decodable {
+        let syncedLyrics: String?
+        let plainLyrics: String?
     }
 
     private var isPlaying: Bool {
@@ -86,6 +100,9 @@ struct NowPlayingView: View {
                 .padding(.bottom, 24)
             }
             .preferredColorScheme(.dark)
+            .task(id: currentSong?.id) {
+                await fetchLyrics(for: currentSong)
+            }
         }
             .task(id: appMusicPlayer.currentSong?.id) {
                 guard let song = appMusicPlayer.currentSong else {
@@ -173,7 +190,121 @@ struct NowPlayingView: View {
 
     //MARK: - Lyrics view
     private var lyricsSection: some View {
-        Text("Lyrics View")
+        Group {
+            if isLoadingLyrics {
+                ProgressView()
+                    .tint(.white)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if let lyricsError {
+                VStack(spacing: 8) {
+                    Image(systemName: "quote.bubble")
+                        .font(.title2)
+                        .foregroundStyle(.white.opacity(0.4))
+                    Text(lyricsError)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.white.opacity(0.65))
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                TimelineView(.periodic(from: .now, by: 0.25)) { _ in
+                    let currentTime = ApplicationMusicPlayer.shared.playbackTime
+                    let activeIndex = lyricLines.lastIndex(where: { $0.time <= currentTime }) ?? 0
+
+                    ScrollViewReader{ proxy in
+                        ScrollView(.vertical, showsIndicators: false) {
+                            VStack(alignment: .leading, spacing: 20) {
+                                ForEach(Array(lyricLines.enumerated()), id: \.element.id) { index, line in
+                                    let isActive = (index == activeIndex)
+                                    Text(line.text)
+                                        .font(.title2.weight(.bold))
+                                        .foregroundStyle(isActive ? .white : .white.opacity(0.38))
+                                        .scaleEffect(isActive ? 1.03 : 1.0, anchor: .leading)
+                                        .animation(.easeOut(duration: 0.2), value: isActive)
+                                        .id(line.id)
+                                        .onTapGesture {
+                                            if line.time > 0 {
+                                                ApplicationMusicPlayer.shared.playbackTime = line.time
+                                            }
+                                        }
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 28)
+                            .padding(.vertical, 36)
+                        }
+                        .onChange(of: activeIndex) { _, newIndex in
+                            guard lyricLines.indices.contains(newIndex) else { return }
+                            withAnimation(.easeInOut(duration: 0.35)) {
+                                proxy.scrollTo(lyricLines[newIndex].id, anchor: .center)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    //MARK: - Lyrics Fetching & LRC Parsing
+    private func fetchLyrics(for song: Song?) async {
+        lyricLines = []
+        lyricsError = nil
+
+        guard let song else { return }
+        isLoadingLyrics = true
+        defer { isLoadingLyrics = false }
+
+        var components = URLComponents(string: "https://lrclib.net/api/get")
+        components?.queryItems = [
+            URLQueryItem(name: "track_name", value: song.title),
+            URLQueryItem(name: "artist_name", value: song.artistName)
+        ]
+
+        guard let url = components?.url else {
+            lyricsError = "Unable to build lyrics request."
+            return
+        }
+
+        var searchRequest = URLRequest(url: url)
+        searchRequest.setValue("Vectis (iOS)", forHTTPHeaderField: "User-Agent")
+
+        do {
+            let (data, _) = try await URLSession.shared.data(for: searchRequest)
+            let decoded = try JSONDecoder().decode(LRCLibResponse.self, from: data)
+
+            if let synced = decoded.syncedLyrics, !synced.isEmpty {
+                lyricLines = parseLRC(synced)
+            } else if let plain = decoded.plainLyrics, !plain.isEmpty {
+                lyricLines = plain
+                    .components(separatedBy: .newlines)
+                    .map { $0.trimmingCharacters(in: .whitespaces) }
+                    .filter { !$0.isEmpty }
+                    .map { LyricLine(time: 0, text: $0 ) }
+            } else {
+                lyricsError = "No lyrics found for this song."
+            }
+        } catch {
+            lyricsError = "No lyrics available."
+        }
+    }
+
+    private func parseLRC(_ lrc: String) -> [LyricLine] {
+        let pattern = #"\[(\d{2}):(\d{2}(?:\.\d{1,3})?)\]\s*(.*)"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
+
+        return lrc.components(separatedBy: .newlines).compactMap { rawLine in
+            let range = NSRange(rawLine.startIndex..., in: rawLine)
+            guard let match = regex.firstMatch(in: rawLine, range: range),
+                  let minRange = Range(match.range(at: 1), in: rawLine),
+                  let secRange = Range(match.range(at: 2), in: rawLine),
+                  let textRange = Range(match.range(at: 3), in: rawLine),
+                  let minutes = Double(rawLine[minRange]),
+                  let seconds = Double(rawLine[secRange]) else {
+                return nil
+            }
+            let text = String(rawLine[textRange]).trimmingCharacters(in: .whitespaces)
+            guard !text.isEmpty else { return nil}
+            return LyricLine(time: minutes * 60 + seconds, text: text)
+        }
     }
 
     // MARK: - Queue View
