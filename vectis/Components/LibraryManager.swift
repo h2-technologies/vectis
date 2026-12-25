@@ -73,28 +73,35 @@ final class LibraryManager: ObservableObject {
 	
 	func removeTrackFromPlaylist(_ track: Track, playlist: Playlist) async -> Result<Void, LibraryManagerError> {
 		let access = await validateAccess()
-		guard case .success = access else { return access }
-		
-		let result = await perform(.removeSongFromPlaylist(playlistID: playlist.id, songID: track.id)) {
-			let loaded = try await playlist.with([.tracks])
-			guard let tracks = loaded.tracks else {
-				throw LibraryManagerError.notFound
-			}
-			
-			let updatedTracks = tracks.filter { $0.id != track.id }
-			_ = try await MusicLibrary.shared.edit(
-				playlist,
-				name: nil,
-				description: nil,
-				authorDisplayName: nil,
-				items: updatedTracks
-			)
-		}
-		
-		if case .success = result {
-			await refreshPlaylistTracks(playlist: playlist, policy: .force)
-		}
-		return result
+        guard case .success = access else { return access }
+        let result = await perform(.removeSongFromPlaylist(playlistID: playlist.id, songID: track.id)) {
+            let loaded = try await playlist.with([.entries])
+            guard let tracks = loaded.tracks else {
+                throw LibraryManagerError.notFound
+            }
+
+            var updatedTracks = Array(tracks)
+            guard let index = updatedTracks.firstIndex(where: {
+                $0.id == track.id || ($0.title == track.title && $0.artistName == track.artistName)
+            }) else {
+                throw LibraryManagerError.notFound
+            }
+            updatedTracks.remove(at: index)
+
+            _ = try await MusicLibrary.shared.edit(
+                loaded,
+                name: loaded.name,
+                description: loaded.standardDescription,
+                authorDisplayName: loaded.curatorName,
+                items: MusicItemCollection(updatedTracks)
+            )
+        }
+
+        if case .success = result {
+            await refreshPlaylistTracks(playlist: playlist, policy: .force)
+        }
+
+        return result
 	}
 	
 	func refreshAll(policy: RefreshPolicy = .ifStale(60)) async {

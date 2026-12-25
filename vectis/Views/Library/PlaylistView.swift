@@ -185,7 +185,7 @@ struct PlaylistTrackRowView: View {
                             Menu {
                                 Button {
                                     Task {
-                                        let result = await libraryManager.removeTrackFromPlaylist(track, playlist: playlist)
+                                        _ = await libraryManager.removeTrackFromPlaylist(track, playlist: playlist)
                                     }
                                 } label: {
                                     Label("Remove from Playlist", systemImage: "trash")
