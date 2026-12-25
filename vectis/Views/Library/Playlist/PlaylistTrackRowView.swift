@@ -30,39 +30,41 @@ struct PlaylistTrackRowView: View {
                     HStack {
                         if let trackArtwork = track.artwork {
                             ArtworkImage(trackArtwork, width: 75)
-                                .frame(width: 50, height: 50)
+                                .frame(width: 45, height: 45)
                                 .clipShape(.rect(cornerRadius: 5))
                                 .padding(.trailing, 5)
                         }
                         
-                        VStack(alignment: .leading) {
+                        VStack(alignment: .leading, spacing: 4) {
                             Text(track.title)
                                 .lineLimit(1)
-                                
+                                .padding(.leading, 1)
+
                             Text(track.artistName)
                                 .font(.caption)
                                 .foregroundStyle(.gray)
+                                .padding(.leading, 1)
                         }
                         
                         Spacer()
-						
-						Menu {
-							Button {
-								Task {
-									let result = await libraryManager.removeTrackFromPlaylist(track, playlist: playlist)
-								}
-							} label: {
-								Label("Remove from Playlist", systemImage: "trash")
-							}
-							
-						} label: {
-							Image(systemName: "ellipsis")
-								.frame(width: 44, height: 44)
-								.contentShape(Rectangle())
-						}
-						.padding(.trailing, 15)
-						
-						
+
+                        HStack() {
+                            Menu {
+                                Button {
+                                    Task {
+                                        let result = await libraryManager.removeTrackFromPlaylist(track, playlist: playlist)
+                                    }
+                                } label: {
+                                    Label("Remove from Playlist", systemImage: "trash")
+                                }
+
+                            } label: {
+                                Image(systemName: "ellipsis")
+                                    .frame(width: 44, height: 44)
+                                    .contentShape(Rectangle())
+                            }
+                            .padding(.trailing, 15)
+                        }
                     }
                 }
                 .foregroundStyle(.white)
@@ -70,10 +72,12 @@ struct PlaylistTrackRowView: View {
             .padding(.leading, 4)
             .padding(.trailing, 4)
 			.padding(.bottom, 5)
-            
-            Rectangle()
-                .frame(width: 350, height: 1)
-                .foregroundStyle(Color(red: 69/255, green: 74/255, blue: 82/255))
+
+            Divider()
+                .padding(.leading, 76)
+                .padding(.trailing, 20)
+                .opacity(0.6)
+
         }
     }
     

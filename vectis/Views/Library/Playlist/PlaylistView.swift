@@ -29,7 +29,11 @@ struct PlaylistView: View {
             
             Text(playlist.name)
                 .bold()
-            
+                .font(.title)
+
+            Text(playlist.curatorName ?? "")
+                .font(.title2)
+
             if let lastModifiedDate = playlist.lastModifiedDate {
                 Text("Updated \(RelativeDateTimeFormatter().localizedString(for: lastModifiedDate, relativeTo: Date()))")
                     .font(.caption)
@@ -78,12 +82,12 @@ struct PlaylistView: View {
                 .background(Color(red: 40/255, green: 45/255, blue: 45/255))
                 .clipShape(.rect(cornerRadius: 20))
             }.padding(.top, 10)
-            
-            Rectangle().frame(width:350, height: 1)
-                .foregroundStyle(.gray)
-                .padding(.top, 5)
-                .padding(.bottom, 5)
-            
+
+            Divider()
+                .padding(.leading, 76)
+                .padding(.trailing, 20)
+                .opacity(0.6)
+
             if let tracks = playlist.tracks {
                 trackListView(tracks: tracks)
             }
