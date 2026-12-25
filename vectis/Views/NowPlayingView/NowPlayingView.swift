@@ -67,9 +67,9 @@ struct NowPlayingView: View {
                     case .artwork:
                         artworkSection
                     case .lyrics:
-                        artworkSection
+                        lyricsSection
                     case .queue:
-                        artworkSection
+                        queueSection
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -79,6 +79,8 @@ struct NowPlayingView: View {
                     trackInfoRow
                     scrubberSection
                     transportControls
+                    volumeSlider
+                    bottomActionBar
                 }
                 .padding(.horizontal, 28)
                 .padding(.bottom, 24)
@@ -169,6 +171,16 @@ struct NowPlayingView: View {
         .padding(.horizontal, 28)
     }
 
+    //MARK: - Lyrics view
+    private var lyricsSection: some View {
+        Text("Lyrics View")
+    }
+
+    // MARK: - Queue View
+    private var queueSection: some View {
+        Text("Queue View")
+    }
+
     // MARK: - Title, Artist, & Actions
     private var trackInfoRow: some View {
         HStack(spacing: 12) {
@@ -192,22 +204,42 @@ struct NowPlayingView: View {
     //MARK: - Scrubber Progress Bar
     private var scrubberSection: some View {
         VStack(spacing: 6) {
-            Slider(
-                value: Binding(
-                    get: { isScrubbing ? scrubTime : ApplicationMusicPlayer.shared.playbackTime },
-                    set: { newValue in
-                        scrubTime = newValue
+            if #available(iOS 26.0, *) {
+                Slider(
+                    value: Binding(
+                        get: { isScrubbing ? scrubTime : ApplicationMusicPlayer.shared.playbackTime },
+                        set: { newValue in
+                            scrubTime = newValue
+                        }
+                    ),
+                    in: 0...max(trackDuration, 1),
+                    onEditingChanged: { editing in
+                        isScrubbing = editing
+                        if !editing {
+                            ApplicationMusicPlayer.shared.playbackTime = scrubTime
+                        }
                     }
-                ),
-                in: 0...max(trackDuration, 1),
-                onEditingChanged: { editing in
-                    isScrubbing = editing
-                    if !editing {
-                        ApplicationMusicPlayer.shared.playbackTime = scrubTime
+                )
+                .tint(.white)
+                .sliderThumbVisibility(.hidden)
+            } else {
+                Slider(
+                    value: Binding(
+                        get: { isScrubbing ? scrubTime : ApplicationMusicPlayer.shared.playbackTime },
+                        set: { newValue in
+                            scrubTime = newValue
+                        }
+                    ),
+                    in: 0...max(trackDuration, 1),
+                    onEditingChanged: { editing in
+                        isScrubbing = editing
+                        if !editing {
+                            ApplicationMusicPlayer.shared.playbackTime = scrubTime
+                        }
                     }
-                }
-            )
-            .tint(.white)
+                )
+                .tint(.white)
+            }
 
             HStack {
                 Text(formatTime(isScrubbing ? scrubTime : ApplicationMusicPlayer.shared.playbackTime))
@@ -217,7 +249,19 @@ struct NowPlayingView: View {
 
                 Spacer()
 
-                Text("AUDIO QUALITY")
+                Group {
+                    if let variant = ApplicationMusicPlayer.shared.state.audioVariant {
+                        switch variant {
+                        case .highResolutionLossless: Text("Hi-Res Lossless")
+                        case .lossless: Text("Lossless")
+                        case .dolbyAtmos: Text("Dolby Atmos")
+                        case .dolbyAudio: Text("Dolby Audio")
+                        case .spatialAudio: Text("Spatial Audio")
+                        case .lossyStereo: EmptyView()
+                        @unknown default: EmptyView()
+                        }
+                    }
+                }
                     .font(.system(size: 9, weight: .bold))
                     .tracking(0.8)
                     .foregroundStyle(.white.opacity(0.85))
@@ -268,11 +312,72 @@ struct NowPlayingView: View {
                     .font(.system(size: 32, weight: .semibold))
             }
         }
+        .foregroundStyle(.white)
     }
 
     //MARK: - Volume Slider
+    private var volumeSlider: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "speaker.fill")
+                .font(.caption2)
+                .foregroundStyle(.white.opacity(0.55))
+
+            if #available(iOS 26.0, *) {
+                Slider(value: $volume, in: 0...1)
+                    .tint(.white.opacity(0.9))
+                    .sliderThumbVisibility(.hidden)
+            } else {
+                Slider(value: $volume, in: 0...1)
+                    .tint(.white.opacity(0.9))
+            }
+
+            Image(systemName: "speaker.wave.3.fill")
+                .font(.caption2)
+                .foregroundStyle(.white.opacity(0.55))
+        }
+    }
 
     //MARK: - Bottom Action Bar
+    private var bottomActionBar: some View {
+        HStack {
+            Spacer()
+
+            Button {
+                activeMode = (activeMode == .lyrics) ? .artwork : .lyrics
+            } label: {
+                Image(systemName: "quote.bubble")
+                    .font(.system(size: 20, weight: .medium))
+                    .foregroundStyle(activeMode == .lyrics ? .white : .white.opacity(0.65))
+                    .frame(width: 40, height: 40)
+                    .background(activeMode == .lyrics ? .white.opacity(0.22) : .clear, in: Circle())
+            }
+
+            Spacer()
+
+            Button {
+                //AirPlay route picker
+            } label: {
+                Image(systemName: "airplayaudio")
+                    .font(.system(size: 20, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.65))
+                    .frame(width: 40, height: 40)
+            }
+
+            Spacer()
+
+            Button {
+                activeMode = (activeMode == .queue) ? .artwork : .queue
+            } label: {
+                Image(systemName: "list.bullet")
+                    .font(.system(size: 20, weight: .medium))
+                    .foregroundStyle(activeMode == .queue ? .white : .white.opacity(0.65))
+                    .frame(width: 40, height: 40)
+                    .background(activeMode == .queue ? .white.opacity(0.22) : .clear, in: Circle())
+            }
+
+            Spacer()
+        }
+    }
 
     //MARK: - Helpers
     private func formatTime(_ seconds: TimeInterval) -> String {
