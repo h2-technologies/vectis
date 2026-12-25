@@ -11,11 +11,13 @@ import MusicKit
 @main
 struct vectisApp: App {
     @StateObject private var appMusicPlayer = AppMusicPlayer()
+	@StateObject private var libraryManager = LibraryManager()
     
     var body: some Scene {
         WindowGroup {
             MainView()
                 .environmentObject(appMusicPlayer)
+				.environmentObject(libraryManager)
                 .task {
                     let authorization = await MusicAuthorization.request()
 					if authorization == .authorized {
@@ -31,6 +33,8 @@ struct vectisApp: App {
 struct MainView: View {
     
     @EnvironmentObject private var appMusicPlayer: AppMusicPlayer
+	@EnvironmentObject private var libraryManager: LibraryManager
+	
     @State private var showNowPlaying = false
     
     var body: some View {
@@ -54,6 +58,7 @@ struct MainView: View {
         .sheet(isPresented: $showNowPlaying) {
             NowPlayingView()
                 .environmentObject(appMusicPlayer)
+				.environmentObject(libraryManager)
         }
     }
 }
@@ -64,77 +69,105 @@ struct NowPlayingWidget: View {
     @Binding var showNowPlaying: Bool
     
     var body: some View {
-        Button(action: {
-            showNowPlaying = true
-        }) {
-            HStack {
+        HStack(spacing: 12) {
+            artworkView
+                .frame(width: 44, height: 44)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .shadow(color: .black.opacity(0.18), radius: 4, y: 2)
+
+            VStack(alignment: .leading, spacing: 2) {
                 if let song = appMusicPlayer.currentSong {
-                    if let artwork = song.artwork {
-                        ArtworkImage(artwork, width: 32, height: 32)
-                            .scaledToFit()
-                    } else {
-                        Image(systemName: "music.note")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 32, height: 32)
-                    }
-                    
+                    Text(song.title)
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                        .foregroundStyle(.primary)
+
+                    Text(song.artistName)
+                        .font(.caption)
+                        .lineLimit(1)
+                        .foregroundStyle(.secondary)
                 } else {
-                    Image(systemName: "music.note")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 32, height: 32)
-												.cornerRadius(10)
-                    
-                    VStack(alignment: .leading) {
-                        Text("Nothing Playing")
-                            .font(.headline)
-                    }
+                    Text("Nothing Playing")
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                        .foregroundStyle(.primary)
                 }
-                VStack(alignment: .leading) {
-                    if let song = appMusicPlayer.currentSong {
-                        Text(song.title)
-												.font(.system(size: 10))
-                        Text(song.artistName)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                
-                Spacer()
-                
-                Button(action: {
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            HStack(spacing: 16) {
+                Button {
                     if appMusicPlayer.status == .playing {
                         appMusicPlayer.pause()
                     } else {
                         Task {
                             await appMusicPlayer.play()
                         }
-                       
                     }
-                }) {
-                    if appMusicPlayer.status == .playing{
-                        Image(systemName: "pause.fill")
-                    } else {
-                        Image(systemName: "play.fill")
-                    }
+                } label: {
+                    Image(systemName: appMusicPlayer.status == .playing ? "pause.fill" : "play.fill")
+                        .font(.title3)
+                        .contentTransition(.symbolEffect(.replace))
                 }
-                .padding(.trailing, 5)
-                
-                Button(action: {
+                .disabled(appMusicPlayer.currentSong == nil)
+
+                Button {
                     Task {
                         await appMusicPlayer.skipToNext()
                     }
-                }) {
+                } label: {
                     Image(systemName: "forward.fill")
+                        .font(.title3)
                 }
+                .disabled(appMusicPlayer.currentSong == nil)
             }
-            .padding(10)
+            .foregroundStyle(.primary)
+            .padding(.trailing, 4)
         }
-        .buttonStyle(PlainButtonStyle())
-        .background(.ultraThinMaterial)
-        .cornerRadius(10)
-        .padding(.horizontal)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .modifier(LiquidGlassBarModifier())
+        .padding(.horizontal, 12)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            if appMusicPlayer.currentSong != nil {
+                showNowPlaying = true
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var artworkView: some View {
+        if let artwork = appMusicPlayer.currentSong?.artwork {
+            ArtworkImage(artwork, width: 44, height: 44)
+        } else {
+            ZStack {
+                Color(.secondarySystemFill)
+                Image(systemName: "music.note")
+                    .font(.body)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private struct LiquidGlassBarModifier: ViewModifier {
+        func body(content: Content) -> some View {
+            if #available(iOS 26, *) {
+                content
+                    .glassEffect(.regular.interactive(), in: Capsule())
+            } else {
+                content
+                    .background {
+                        Capsule(style: .continuous)
+                            .fill(.ultraThinMaterial)
+                            .shadow(color: .black.opacity(0.15), radius: 12, y: 6)
+                    }
+                    .overlay {
+                        Capsule(style:.continuous)
+                            .strokeBorder(.primary.opacity(0.08), lineWidth: 0.5)
+                    }
+            }
+        }
     }
 }
 
