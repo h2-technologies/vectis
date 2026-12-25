@@ -248,85 +248,99 @@ struct NowPlayingView: View {
             }
             .padding(.horizontal, 28)
 
-            ScrollView(.vertical, showsIndicators: false) {
-                LazyVStack(spacing: 4) {
-                    if upNextEntries.isEmpty {
-                        VStack(spacing: 8) {
-                            Image(systemName: "list.bullet")
-                                .font(.title2)
-                                .foregroundStyle(.white.opacity(0.4))
-                            Text("Nothing else in the queue")
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(.white.opacity(0.6))
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 56)
-                    } else {
-                        ForEach(upNextEntries) { entry in
-                            Button {
-                                Task {
-                                    player.queue.currentEntry = entry
-                                    try? await player.play()
-                                }
-                            } label: {
-                                HStack(spacing: 12) {
-                                    Group {
-                                        if let artwork = entry.artwork {
-                                            ArtworkImage(artwork, width: 46, height: 46)
-                                                .scaledToFill()
-                                        } else {
-                                            ZStack {
-                                                Color.white.opacity(0.12)
-                                                Image(systemName: "music.note")
-                                                    .font(.subheadline)
-                                                    .foregroundStyle(.white.opacity(0.65))
-                                            }
-                                        }
-                                    }
-                                    .frame(width: 46, height: 46)
-                                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
 
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(entry.title)
-                                            .font(.subheadline.weight(.semibold))
-                                            .foregroundStyle(.white)
-                                            .lineLimit(1)
-
-                                        if let subtitle = entry.subtitle, !subtitle.isEmpty {
-                                            Text(subtitle)
-                                                .font(.caption)
+            if upNextEntries.isEmpty {
+                VStack(spacing: 8) {
+                    Image(systemName: "list.bullet")
+                        .font(.title2)
+                        .foregroundStyle(.white.opacity(0.4))
+                    Text("Nothing else in the queue")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.white.opacity(0.6))
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.top, 56)
+            } else {
+                List {
+                    ForEach(upNextEntries) { entry in
+                        Button {
+                            Task {
+                                player.queue.currentEntry = entry
+                                try? await player.play()
+                            }
+                        } label: {
+                            HStack(spacing: 12) {
+                                Group {
+                                    if let artwork = entry.artwork {
+                                        ArtworkImage(artwork, width: 46, height: 46)
+                                            .scaledToFill()
+                                    } else {
+                                        ZStack {
+                                            Color.white.opacity(0.12)
+                                            Image(systemName: "music.note")
+                                                .font(.subheadline)
                                                 .foregroundStyle(.white.opacity(0.65))
-                                                .lineLimit(1)
                                         }
                                     }
-
-                                    Spacer()
-
-                                    Image(systemName: "line.3.horizontal")
-                                        .font(.caption)
-                                        .foregroundStyle(.white.opacity(0.35))
-                                        .padding(.trailing, 4)
                                 }
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 8)
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
+                                .frame(width: 46, height: 46)
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
 
-                            if entry.id != upNextEntries.last?.id {
-                                Divider()
-                                    .overlay(Color.white.opacity(0.1))
-                                    .padding(.leading, 68)
-                                    .padding(.trailing, 10)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(entry.title)
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(.white)
+                                        .lineLimit(1)
+
+                                    if let subtitle = entry.subtitle, !subtitle.isEmpty {
+                                        Text(subtitle)
+                                            .font(.caption)
+                                            .foregroundStyle(.white.opacity(0.65))
+                                            .lineLimit(1)
+                                    }
+                                }
+
+                                Spacer()
                             }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 8)
+                            .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 8, leading: 28, bottom: 8, trailing: 18))
+                        .listRowSeparatorTint(.white.opacity(0.1))
+                    }
+                    .onMove { source, destination in
+                        moveQueueEntries(
+                            from: source,
+                            to: destination,
+                            currentIndex: currentIndex,
+                            allEntries: entries,
+                            upNextEntries: upNextEntries
+                        )
                     }
                 }
-                .padding(.horizontal, 18)
-                .padding(.bottom, 10)
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
+                .environment(\.editMode, .constant(.active))
             }
         }
         .padding(.top, 12)
+    }
+
+    //MARK: - Queue Reordering
+    private func moveQueueEntries(from source: IndexSet, to destination: Int, currentIndex: Int?, allEntries: [ApplicationMusicPlayer.Queue.Entry], upNextEntries: [ApplicationMusicPlayer.Queue.Entry]) {
+        var updatedUpNext = upNextEntries
+        updatedUpNext.move(fromOffsets: source, toOffset: destination)
+
+        let player = ApplicationMusicPlayer.shared
+        if let idx = currentIndex {
+            let prefix = Array(allEntries[...idx])
+            player.queue.entries = ApplicationMusicPlayer.Queue.Entries(prefix + updatedUpNext)
+        } else {
+            player.queue.entries = ApplicationMusicPlayer.Queue.Entries(updatedUpNext)
+        }
     }
 
     // MARK: - Title, Artist, & Actions
