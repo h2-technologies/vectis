@@ -178,7 +178,155 @@ struct NowPlayingView: View {
 
     // MARK: - Queue View
     private var queueSection: some View {
-        Text("Queue View")
+        let player = ApplicationMusicPlayer.shared
+        let entries = Array(player.queue.entries)
+        let currentID = player.queue.currentEntry?.id
+
+        let currentIndex = entries.firstIndex(where: { $0.id == currentID })
+        let upNextEntries: [ApplicationMusicPlayer.Queue.Entry] = {
+            guard let idx = currentIndex, idx + 1 < entries.count else { return entries }
+            return Array(entries[(idx + 1)...])
+        }()
+
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .center) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Playing Next")
+                        .font(.headline.weight(.bold))
+                        .foregroundStyle(.white)
+                    Text("\(upNextEntries.count) \(upNextEntries.count == 1 ? "song" : "songs") up next")
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.6))
+                }
+
+                Spacer()
+
+                HStack(spacing: 8) {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            player.state.shuffleMode = (player.state.shuffleMode == .songs) ? .off : .songs
+                        }
+                    } label: {
+                        Image(systemName: "shuffle")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(player.state.shuffleMode == .songs ? .black : .white)
+                            .frame(width: 34, height: 34)
+                            .background(
+                                player.state.shuffleMode == .songs ? Color.white : Color.white.opacity(0.16),
+                                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            )
+                    }
+
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            switch player.state.repeatMode {
+                            case .none, .some(.none):
+                                player.state.repeatMode = .all
+                            case .some(.all):
+                                player.state.repeatMode = .one
+                            case .some(.one):
+                                player.state.repeatMode = .none
+                            @unknown default:
+                                player.state.repeatMode = .none
+                            }
+                        }
+                    } label: {
+                        Image(systemName: player.state.repeatMode == .one ? "repeat.1": "repeat")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(
+                                (player.state.repeatMode == .all || player.state.repeatMode == .one) ? .black : .white
+                            )
+                            .frame(width: 34, height: 34)
+                            .background(
+                                (player.state.repeatMode == .all || player.state.repeatMode == .one)
+                                ? Color.white
+                                : Color.white.opacity(0.16),
+                                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            )
+                    }
+                }
+            }
+            .padding(.horizontal, 28)
+
+            ScrollView(.vertical, showsIndicators: false) {
+                LazyVStack(spacing: 4) {
+                    if upNextEntries.isEmpty {
+                        VStack(spacing: 8) {
+                            Image(systemName: "list.bullet")
+                                .font(.title2)
+                                .foregroundStyle(.white.opacity(0.4))
+                            Text("Nothing else in the queue")
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(.white.opacity(0.6))
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 56)
+                    } else {
+                        ForEach(upNextEntries) { entry in
+                            Button {
+                                Task {
+                                    player.queue.currentEntry = entry
+                                    try? await player.play()
+                                }
+                            } label: {
+                                HStack(spacing: 12) {
+                                    Group {
+                                        if let artwork = entry.artwork {
+                                            ArtworkImage(artwork, width: 46, height: 46)
+                                                .scaledToFill()
+                                        } else {
+                                            ZStack {
+                                                Color.white.opacity(0.12)
+                                                Image(systemName: "music.note")
+                                                    .font(.subheadline)
+                                                    .foregroundStyle(.white.opacity(0.65))
+                                            }
+                                        }
+                                    }
+                                    .frame(width: 46, height: 46)
+                                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(entry.title)
+                                            .font(.subheadline.weight(.semibold))
+                                            .foregroundStyle(.white)
+                                            .lineLimit(1)
+
+                                        if let subtitle = entry.subtitle, !subtitle.isEmpty {
+                                            Text(subtitle)
+                                                .font(.caption)
+                                                .foregroundStyle(.white.opacity(0.65))
+                                                .lineLimit(1)
+                                        }
+                                    }
+
+                                    Spacer()
+
+                                    Image(systemName: "line.3.horizontal")
+                                        .font(.caption)
+                                        .foregroundStyle(.white.opacity(0.35))
+                                        .padding(.trailing, 4)
+                                }
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 8)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+
+                            if entry.id != upNextEntries.last?.id {
+                                Divider()
+                                    .overlay(Color.white.opacity(0.1))
+                                    .padding(.leading, 68)
+                                    .padding(.trailing, 10)
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal, 18)
+                .padding(.bottom, 10)
+            }
+        }
+        .padding(.top, 12)
     }
 
     // MARK: - Title, Artist, & Actions
