@@ -7,6 +7,7 @@
 
 import SwiftUI
 import MusicKit
+import AVKit
 
 struct NowPlayingView: View {
 
@@ -647,14 +648,7 @@ struct NowPlayingView: View {
 
             Spacer()
 
-            Button {
-                //AirPlay route picker
-            } label: {
-                Image(systemName: "airplayaudio")
-                    .font(.system(size: 20, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.65))
-                    .frame(width: 40, height: 40)
-            }
+            AirPlayButton().frame(width: 40, height: 40)
 
             Spacer()
 
@@ -679,6 +673,25 @@ struct NowPlayingView: View {
         let m = total / 60
         let s = total % 60
         return String(format: "%d:%02d", m, s)
+    }
+}
+
+struct AirPlayButton: UIViewRepresentable {
+    var tintColor: UIColor = UIColor.white.withAlphaComponent(0.65)
+    var activeTintColor: UIColor = .systemBlue
+
+    func makeUIView(context: Context) -> AVRoutePickerView {
+        let picker = AVRoutePickerView()
+        picker.tintColor = tintColor
+        picker.activeTintColor = activeTintColor
+        picker.backgroundColor = .clear
+        picker.prioritizesVideoDevices = false
+        return picker
+    }
+
+    func updateUIView(_ uiView: AVRoutePickerView, context: Context) {
+        uiView.tintColor = tintColor
+        uiView.activeTintColor = activeTintColor
     }
 }
 
