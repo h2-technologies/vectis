@@ -56,7 +56,7 @@ struct MainView: View {
             
         }
         .sheet(isPresented: $showNowPlaying) {
-            NowPlayingSheetView()
+            NowPlayingView()
                 .environmentObject(appMusicPlayer)
 				.environmentObject(libraryManager)
         }

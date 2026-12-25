@@ -6,10 +6,281 @@
 //
 
 import SwiftUI
+import MusicKit
 
 struct NowPlayingView: View {
+
+    init() {
+        UITabBar.appearance().isHidden = true
+    }
+
+    @EnvironmentObject private var appMusicPlayer: AppMusicPlayer
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var activeMode: CenterMode = .artwork
+    @State private var isFavorited = false
+    @State private var isScrubbing = false
+    @State private var scrubTime: TimeInterval = 0
+    @State private var volume: Double = 0.68
+    @State private var fullSong: Song?
+
+    private enum CenterMode {
+        case artwork, lyrics, queue
+    }
+
+    private var isPlaying: Bool {
+        appMusicPlayer.status == .playing
+    }
+
+    private var currentSong: Song? {
+        appMusicPlayer.currentSong
+    }
+
+    private var trackDuration: TimeInterval {
+        currentSong?.duration ?? 0
+    }
+
+    private var glowColor: Color {
+        let activeSong = fullSong ?? appMusicPlayer.currentSong
+
+        if let bg = activeSong?.artwork?.backgroundColor {
+            return Color(bg)
+        }
+        return .purple
+    }
+
+
     var body: some View {
-        Text("Now Playing")
+        ZStack {
+            ambientBackground
+
+            VStack(spacing: 0) {
+                Capsule()
+                    .fill(.white.opacity(0.35))
+                    .frame(width: 40, height: 5)
+                    .padding(.top, 10)
+                    .padding(.bottom, 8)
+                    .onTapGesture { dismiss() }
+
+                Group {
+                    switch activeMode {
+                    case .artwork:
+                        artworkSection
+                    case .lyrics:
+                        artworkSection
+                    case .queue:
+                        artworkSection
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .animation(.easeInOut(duration: 0.25), value: activeMode)
+
+                VStack(spacing: 24) {
+                    trackInfoRow
+                    scrubberSection
+                    transportControls
+                }
+                .padding(.horizontal, 28)
+                .padding(.bottom, 24)
+            }
+            .preferredColorScheme(.dark)
+        }
+            .task(id: appMusicPlayer.currentSong?.id) {
+                guard let song = appMusicPlayer.currentSong else {
+                    fullSong = nil
+                    return
+                }
+
+                do {
+                    let request = MusicCatalogResourceRequest<Song>(matching: \.id, equalTo: song.id)
+                    let response = try await request.response()
+                    fullSong = response.items.first ?? song
+
+                } catch {
+                    print(error)
+                    fullSong = song
+                }
+            }
+    }
+
+    // MARK: - Ambient Background
+    private var ambientBackground: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+
+            LinearGradient(
+                colors: [
+                    glowColor.opacity(0.75),
+                    glowColor.opacity(0.35),
+                    .black.opacity(0.9)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            .ignoresSafeArea()
+            .animation(.easeInOut(duration: 0.6), value: currentSong?.id)
+
+            Circle()
+                .fill(glowColor.opacity(0.45))
+                .frame(width: 320, height: 320)
+                .blur(radius: 90)
+                .offset(x: 120, y: -260)
+
+            LinearGradient(
+                colors: [.black.opacity(0.1), .black.opacity(0.25), .black.opacity(0.72)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea()
+        }
+    }
+
+    // MARK: - Center Artwork View
+    private var artworkSection: some View {
+        VStack {
+            Group {
+                if let artwork = currentSong?.artwork {
+                    ArtworkImage(artwork, width: 320, height: 320)
+                        .scaledToFill()
+                } else {
+                    ZStack {
+                        LinearGradient(
+                            colors: [.indigo, .purple, .pink],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                        Image(systemName: "music.note")
+                            .font(.system(size: 72, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.85))
+                    }
+                }
+            }
+            .frame(maxWidth: 320, maxHeight: 320)
+            .aspectRatio(1, contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .strokeBorder(.white.opacity(0.2), lineWidth: 1)
+            )
+            .shadow(color: .black.opacity(isPlaying ? 0.55 : 0.35), radius: isPlaying ? 30 : 16, y: isPlaying ? 18 : 10)
+            .scaleEffect(isPlaying ? 1.0 : 0.88)
+            .animation(.spring(response: 0.45, dampingFraction: 0.72), value: isPlaying)
+        }
+        .padding(.horizontal, 28)
+    }
+
+    // MARK: - Title, Artist, & Actions
+    private var trackInfoRow: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(currentSong?.title ?? "Nothing Playing")
+                    .font(.title2.weight(.bold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+
+                Text(currentSong?.artistName ?? "Select a song to play")
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(.white.opacity(0.7))
+                    .lineLimit(1)
+            }
+
+            Spacer()
+
+        }
+    }
+
+    //MARK: - Scrubber Progress Bar
+    private var scrubberSection: some View {
+        VStack(spacing: 6) {
+            Slider(
+                value: Binding(
+                    get: { isScrubbing ? scrubTime : ApplicationMusicPlayer.shared.playbackTime },
+                    set: { newValue in
+                        scrubTime = newValue
+                    }
+                ),
+                in: 0...max(trackDuration, 1),
+                onEditingChanged: { editing in
+                    isScrubbing = editing
+                    if !editing {
+                        ApplicationMusicPlayer.shared.playbackTime = scrubTime
+                    }
+                }
+            )
+            .tint(.white)
+
+            HStack {
+                Text(formatTime(isScrubbing ? scrubTime : ApplicationMusicPlayer.shared.playbackTime))
+                    .font(.caption2.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(.white.opacity(0.55))
+
+                Spacer()
+
+                Text("AUDIO QUALITY")
+                    .font(.system(size: 9, weight: .bold))
+                    .tracking(0.8)
+                    .foregroundStyle(.white.opacity(0.85))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(.white.opacity(0.15), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+
+                Spacer()
+
+                let remaining = max(0, trackDuration - (isScrubbing ? scrubTime : ApplicationMusicPlayer.shared.playbackTime))
+                Text("-\(formatTime(remaining))")
+                    .font(.caption2.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(.white.opacity(0.55))
+            }
+        }
+    }
+
+    //MARK: - Transport Controls
+    private var transportControls: some View {
+        HStack(spacing: 48) {
+            Button {
+                Task {
+                    try? await ApplicationMusicPlayer.shared.skipToPreviousEntry()
+                }
+            } label: {
+                Image(systemName: "backward.fill")
+                    .font(.system(size: 32, weight: .semibold))
+            }
+
+            Button {
+                if isPlaying {
+                    appMusicPlayer.pause()
+                } else {
+                    Task { await appMusicPlayer.play() }
+                }
+            } label: {
+                Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                    .font(.system(size: 46, weight: .semibold))
+                    .contentTransition(.symbolEffect(.replace))
+                    .frame(width: 56, height: 56)
+            }
+
+            Button {
+                Task { await appMusicPlayer.skipToNext() }
+            } label: {
+                Image(systemName: "forward.fill")
+                    .font(.system(size: 32, weight: .semibold))
+            }
+        }
+    }
+
+    //MARK: - Volume Slider
+
+    //MARK: - Bottom Action Bar
+
+    //MARK: - Helpers
+    private func formatTime(_ seconds: TimeInterval) -> String {
+        guard seconds.isFinite && seconds >= 0 else { return "0:00" }
+        let total = Int(seconds)
+        let m = total / 60
+        let s = total % 60
+        return String(format: "%d:%02d", m, s)
     }
 }
 
