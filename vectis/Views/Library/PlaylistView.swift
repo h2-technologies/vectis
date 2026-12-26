@@ -198,21 +198,21 @@ struct PlaylistTrackRowView: View {
                         Spacer()
 
                         HStack() {
-                            Menu {
-                                Button {
-                                    Task {
-                                        _ = await libraryManager.removeTrackFromPlaylist(track, playlist: playlist)
-                                    }
-                                } label: {
-                                    Label("Remove from Playlist", systemImage: "trash")
-                                }
-
-                            } label: {
-                                Image(systemName: "ellipsis")
-                                    .frame(width: 44, height: 44)
-                                    .contentShape(Rectangle())
-                            }
-                            .padding(.trailing, 15)
+//                            Menu {
+//                                Button {
+//                                    Task {
+//                                        _ = await libraryManager.removeTrackFromPlaylist(track, playlist: playlist)
+//                                    }
+//                                } label: {
+//                                    Label("Remove from Playlist", systemImage: "trash")
+//                                }
+//
+//                            } label: {
+//                                Image(systemName: "ellipsis")
+//                                    .frame(width: 44, height: 44)
+//                                    .contentShape(Rectangle())
+//                            }
+//                            .padding(.trailing, 15)
                         }
                     }
                 }

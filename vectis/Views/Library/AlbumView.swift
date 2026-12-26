@@ -29,15 +29,16 @@ struct AlbumView: View {
 
                 Text(album.title)
                     .bold()
-                    .font(.title2)
+                    .font(.title)
                     .multilineTextAlignment(.center)
 
                 Text(album.artistName)
-                    .font(.title3)
+                    .font(.title2)
 
                 HStack {
                     if let genre = album.genreNames.first {
                         Text(genre)
+                        
                     }
 
                     Text("\u{00B7}")
@@ -57,49 +58,63 @@ struct AlbumView: View {
                     }
                 }
                 .foregroundStyle(.gray)
+                .font(.caption)
 
-                HStack {
-                    Button {
-                        Task {
-                            if let tracks = album.tracks {
-                                await appMusicPlayer.enqueuePlaylist(playlist: tracks, firstSong: tracks[0])
-                                await appMusicPlayer.play()
+                HStack(spacing: 16) {
+                    HStack(spacing:18) {
+                        if let url = album.url {
+                            ShareLink(
+                                item: url,
+                                subject: Text(album.title),
+                                message: Text("Check out \(album.title) on Apple Music")
+                            ) {
+                                Image(systemName: "square.and.arrow.up")
+                                    .font(.system(size: 20, weight: .semibold))
                             }
-
+                        } else {
+                            Image(systemName: "square.and.arrow.up")
+                                .font(.system(size: 20, weight: .semibold))
                         }
-                    } label: {
-                        HStack {
-                            Image(systemName: "play.fill")
-                            Text("Play")
-                        }
-                        .frame(height: 40)
-                        .foregroundStyle(.pink)
                     }
-                    .frame(width: 150, alignment: .center)
-                    .background(Color(red: 40/255, green: 45/255, blue: 45/255))
-                    .cornerRadius(20)
+                    .padding(.leading, 10)
 
+                    Spacer()
 
-                    Button {
-                        Task {
-                            if let tracks = album.tracks {
-                                await appMusicPlayer.enqueuePlaylist(playlist: tracks, firstSong: tracks[0])
-                                appMusicPlayer.shuffle(true)
-                                await appMusicPlayer.play()
+                    HStack(spacing: 16) {
+                        Button {
+                            Task {
+                                if let tracks = album.tracks, let first = tracks.first {
+                                    await appMusicPlayer.enqueuePlaylist(playlist: tracks, firstSong: first)
+                                    appMusicPlayer.shuffle(true)
+                                    await appMusicPlayer.play()
+                                }
                             }
-                        }
-                    } label: {
-                        HStack {
+                        } label: {
                             Image(systemName: "shuffle")
-                            Text("Shuffle")
+                                .font(.system(size: 20, weight: .semibold))
                         }
-                        .frame(height: 40)
-                        .foregroundStyle(.pink)
+
+                        Button {
+                            Task {
+                                if let tracks = album.tracks, let first = tracks.first {
+                                    await appMusicPlayer.enqueuePlaylist(playlist: tracks, firstSong: first)
+                                    appMusicPlayer.shuffle(false)
+                                    await appMusicPlayer.play()
+                                }
+                            }
+                        } label: {
+                            Image(systemName: "play.fill")
+                                .font(.system(size: 22, weight: .bold))
+                                .foregroundStyle(.black)
+                                .offset(x: 1.5)
+                                .frame(width: 52, height: 52)
+                                .background(.pink, in: Circle())
+                                .shadow(color: .pink.opacity(0.35), radius: 10, y:4)
+                        }
                     }
-                    .frame(width: 150, alignment: .center)
-                    .background(Color(red: 40/255, green: 45/255, blue: 45/255))
-                    .cornerRadius(20)
-                }.padding(.top, 10)
+                    .padding(.trailing, 10)
+                }
+                .padding(.top, 10)
 
                 Divider()
                     .padding(.leading, 76)
@@ -129,12 +144,12 @@ struct AlbumView: View {
 
                                 Spacer()
 
-                                Button(action: {
-                                    print("Menu")
-                                }) {
-                                    Image(systemName: "ellipsis")
-                                }
-                                .padding(.trailing, 5)
+//                                Button(action: {
+//                                    print("Menu")
+//                                }) {
+//                                    Image(systemName: "ellipsis")
+//                                }
+//                                .padding(.trailing, 5)
 
                             }
                             .frame(height: 30)
