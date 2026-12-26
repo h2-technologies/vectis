@@ -11,7 +11,8 @@ import MusicKit
 struct SearchView: View {
     
     @EnvironmentObject private var appMusicPlayer: AppMusicPlayer
-    
+    @Namespace private var modeAnimation
+
     @State private var searchText: String = ""
     @State private var songs: [Song] = []
     @State private var filteredSongs: [Song] = []
@@ -21,67 +22,78 @@ struct SearchView: View {
     @State private var searchMode: SearchMode = .library
     @FocusState private var isSearchFieldFocused: Bool
     
-    enum SearchMode {
-        case library
-        case appleMusic
+    enum SearchMode: String, CaseIterable, Identifiable{
+        case library = "Library"
+        case appleMusic = "Apple Music"
+
+        var id: String { rawValue }
     }
     
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             // Title
             Text("Search")
-                .font(.title)
-                .fontWeight(.bold)
-                .padding(.horizontal)
-                .padding(.top, 10)
-            
-            // Search Bar
-            HStack {
-                Image(systemName: "magnifyingglass")
-                    .foregroundColor(.gray)
-                TextField("Search songs, artists, albums...", text: $searchText)
-                    .textFieldStyle(PlainTextFieldStyle())
-                    .focused($isSearchFieldFocused)
-                    .onChange(of: searchText) {
-                        performSearch(query: searchText)
-                    }
-                    .submitLabel(.search)
-                    .onSubmit {
-                        isSearchFieldFocused = false
-                    }
-                    .autocorrectionDisabled()
-                
-                if !searchText.isEmpty {
-                    Button(action: {
-                        searchText = ""
-                        filteredSongs = []
-                    }) {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundColor(.gray)
+                .font(.system(size: 32, weight: .bold))
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
+                .padding(.bottom, 10)
+
+            // MARK: - Search Bar and Cancel
+            HStack(spacing: 10) {
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass")
+                        .foregroundColor(.gray)
+                    TextField("Search songs, artists, albums...", text: $searchText)
+                        .textFieldStyle(PlainTextFieldStyle())
+                        .focused($isSearchFieldFocused)
+                        .onChange(of: searchText) {
+                            performSearch(query: searchText)
+                        }
+                        .submitLabel(.search)
+                        .onSubmit {
+                            isSearchFieldFocused = false
+                        }
+                        .autocorrectionDisabled()
+
+                    if !searchText.isEmpty {
+                        Button(action: {
+                            searchText = ""
+                            filteredSongs = []
+                        }) {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundColor(.gray)
+                        }
                     }
                 }
-            }
-            .padding(10)
-            .background(Color(red: 45/255, green: 48/255, blue: 54/255))
-            .cornerRadius(10)
-            .padding(.horizontal)
-            .padding(.vertical, 10)
-            .animation(nil, value: searchText)
-            
-            // Search Mode Toggle
-            Picker("Search Mode", selection: $searchMode) {
-                Text("Library").tag(SearchMode.library)
-                Text("Apple Music").tag(SearchMode.appleMusic)
-            }
-            .pickerStyle(SegmentedPickerStyle())
-            .padding(.horizontal)
-            .padding(.bottom, 10)
-            .onChange(of: searchMode) {
-                // Re-run search when mode changes
-                if !searchText.isEmpty {
-                    performSearch(query: searchText)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .modifier(LiquidGlassCapsuleModifier())
+
+                if isSearchFieldFocused || !searchText.isEmpty {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            searchText = ""
+                            filteredSongs = []
+                            isSearchFieldFocused = false
+                        }
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 38, height: 38)
+                            .modifier(LiquidGlassCapsuleModifier())
+                    }
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
+
             }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 12)
+            .animation(.easeInOut(duration: 0.22), value: isSearchFieldFocused)
+
+            liquidGlassModeBar
+                .padding(.horizontal, 20)
+                .padding(.bottom, 12)
             
             // Results
             SearchResultsView(
@@ -92,7 +104,40 @@ struct SearchView: View {
             )
         }
     }
-    
+
+    //MARK: - Liquid Glass Tabs
+    private var liquidGlassModeBar: some View {
+        HStack(spacing: 4) {
+            ForEach(SearchMode.allCases) { mode in
+                let isSelected = (searchMode == mode)
+                Button {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.78)) {
+                        searchMode = mode
+                    }
+                    if !searchText.isEmpty {
+                        performSearch(query: searchText)
+                    }
+                } label: {
+                    Text(mode.rawValue)
+                        .font(.subheadline.weight(isSelected ? .semibold : .medium))
+                        .foregroundStyle(isSelected ? .primary : .secondary)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                        .background {
+                            if isSelected {
+                                Capsule(style: .continuous)
+                                    .fill(.primary)
+                                    .matchedGeometryEffect(id: "ACTIVE_SEARCH_MODE", in: modeAnimation)
+                            }
+                        }
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(4)
+        .modifier(LiquidGlassCapsuleModifier())
+    }
+
     @MainActor
     func loadLibrarySongs() async {
         isLoading = true
@@ -105,7 +150,7 @@ struct SearchView: View {
         }
         isLoading = false
     }
-    
+
     func performSearch(query: String) {
         // Cancel any existing search task
         searchTask?.cancel()
@@ -339,6 +384,25 @@ struct SearchSongRow: View {
                 .foregroundStyle(Color(red: 69/255, green: 74/255, blue: 82/255))
                 .padding(.leading, 74)
                 .padding(.trailing, 16)
+        }
+    }
+}
+
+//MARK: - Liquid Glass Modifier
+private struct LiquidGlassCapsuleModifier: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content.glassEffect(.regular.interactive(), in: Capsule())
+        } else {
+            content.background {
+                Capsule(style: .continuous)
+                    .fill(.ultraThinMaterial)
+                    .shadow(color: .black.opacity(0.08), radius: 8, y:3)
+            }
+            .overlay {
+                Capsule(style: .continuous)
+                    .strokeBorder(.primary.opacity(0.08), lineWidth: 0.5)
+            }
         }
     }
 }
