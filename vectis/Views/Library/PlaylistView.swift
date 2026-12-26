@@ -31,8 +31,10 @@ struct PlaylistView: View {
                 .bold()
                 .font(.title)
 
-            Text(playlist.curatorName ?? "")
-                .font(.title2)
+            if let curator = playlist.curatorName {
+                Text(curator)
+                    .font(.title2)
+            }
 
             if let lastModifiedDate = playlist.lastModifiedDate {
                 Text("Updated \(RelativeDateTimeFormatter().localizedString(for: lastModifiedDate, relativeTo: Date()))")
@@ -42,14 +44,33 @@ struct PlaylistView: View {
             
             HStack(spacing: 16) {
                 HStack(spacing: 18) {
-
+                    if let url = playlist.url {
+                        ShareLink(
+                            item: url,
+                            subject: Text(playlist.name),
+                            message: Text("Check out \(playlist.name) on Apple Music")
+                        ) {
+                            Image(systemName: "square.and.arrow.up")
+                                .font(.system(size: 20, weight: .semibold))
+                        }
+                    } else {
+                        Image(systemName: "square.and.arrow.up")
+                            .font(.system(size: 20, weight: .semibold))
+                    }
                 }
+                .padding(.leading, 10)
 
                 Spacer()
 
                 HStack(spacing: 16) {
                     Button {
-                        //Shuffle and play
+                        Task {
+                            if let tracks = playlist.tracks, let first = tracks.first {
+                                await appMusicPlayer.enqueuePlaylist(playlist: tracks, firstSong: first)
+                                appMusicPlayer.shuffle(true)
+                                await appMusicPlayer.play()
+                            }
+                        }
                     } label: {
                         Image(systemName: "shuffle")
                             .font(.system(size: 20, weight: .semibold))
@@ -73,10 +94,12 @@ struct PlaylistView: View {
                             .shadow(color: .pink.opacity(0.35), radius: 10, y:4)
                     }
                 }
+                .padding(.trailing, 10)
             }.padding(.top, 10)
 
             Divider()
-                .padding(.leading, 76)
+                .padding(.top, 20)
+                .padding(.leading, 20)
                 .padding(.trailing, 20)
                 .opacity(0.6)
 
@@ -96,6 +119,7 @@ struct PlaylistView: View {
             }
         }
         .padding(.leading, 10)
+        .contentMargins(.bottom, 80, for: .scrollContent)
     }
     
     @ViewBuilder
